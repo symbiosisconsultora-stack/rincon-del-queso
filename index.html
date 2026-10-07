@@ -796,18 +796,34 @@ function rowToPedido(r){
 }
 
 // — Carga todo el estado desde Supabase (reemplaza a loadEmbeddedData) —
+// Trae TODAS las filas de una tabla paginando de a 1000
+// (Supabase/PostgREST devuelve máximo 1000 filas por request)
+async function fetchTodo(tabla, orderCol){
+  const PAGE=1000; let desde=0, todo=[];
+  while(true){
+    let q = sb.from(tabla).select('*').range(desde, desde+PAGE-1);
+    if(orderCol) q = q.order(orderCol);
+    const { data, error } = await q;
+    if(error){ console.error('fetchTodo '+tabla, error); break; }
+    todo = todo.concat(data||[]);
+    if(!data || data.length < PAGE) break;
+    desde += PAGE;
+  }
+  return todo;
+}
+
 async function cargarDesdeSupabase(){
   if(!sb) return;
   try{
-    const [ped, cli, usr, lg, cfg] = await Promise.all([
-      sb.from('pedidos').select('*').order('id'),
-      sb.from('clientes').select('*'),
+    const [peds, clis, usr, lg, cfg] = await Promise.all([
+      fetchTodo('pedidos','id'),
+      fetchTodo('clientes'),
       sb.from('usuarios').select('*'),
       sb.from('logs').select('*').order('ts',{ascending:false}).limit(500),
       sb.from('config').select('*')
     ]);
-    state.pedidos  = (ped.data||[]).map(rowToPedido);
-    state.clientes = cli.data||[];
+    state.pedidos  = peds.map(rowToPedido);
+    state.clientes = clis;
     if(usr.data&&usr.data.length) state.usuarios = usr.data;
     state.log      = lg.data||[];
     const conf = Object.fromEntries((cfg.data||[]).map(r=>[r.clave, r.valor]));
@@ -865,8 +881,8 @@ function suscribirRealtime(){
   sb.channel('pedidos-rt')
     .on('postgres_changes', {event:'*', schema:'public', table:'pedidos'}, async () => {
       try{
-        const { data } = await sb.from('pedidos').select('*').order('id');
-        state.pedidos = (data||[]).map(rowToPedido);
+        const data = await fetchTodo('pedidos','id');
+        state.pedidos = data.map(rowToPedido);
         const pendAhora = state.pedidos.filter(p=>p.estado==='pendiente').length;
         if(pendAhora>lastPedidoCount && typeof sonarAlertaNuevoPedido==='function') sonarAlertaNuevoPedido();
         lastPedidoCount = pendAhora;
