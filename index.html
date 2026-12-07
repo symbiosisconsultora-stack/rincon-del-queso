@@ -145,6 +145,8 @@ textarea{resize:vertical;min-height:65px;}
 .elab-card.estado-preparacion{border-left-color:var(--yellow);}
 .elab-card.estado-terminado{border-left-color:var(--green);}
 .elab-card.estado-retirado{border-left-color:var(--purple);}
+.elab-card.canal-mayorista{border-left-color:var(--blue)!important;background:linear-gradient(0deg,var(--white),var(--blue-bg) 320%);}
+.badge-mayorista{display:inline-block;background:var(--blue);color:#fff;font-size:0.58rem;font-weight:800;letter-spacing:0.07em;padding:2px 8px;border-radius:50px;text-transform:uppercase;margin-left:6px;vertical-align:middle;}
 
 .elab-card-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 8px;border-bottom:1px solid var(--cream-dark);}
 .elab-hora-num{font-family:'Playfair Display',serif;font-size:2rem;font-weight:900;color:var(--brown);line-height:1;}
@@ -343,9 +345,11 @@ textarea{resize:vertical;min-height:65px;}
 </header>
 
 <div class="nav-tabs">
-  <button class="nav-tab active" onclick="switchView('nuevo',this)">➕ Nuevo</button>
+  <button class="nav-tab active" onclick="switchView('nuevo',this)">➕ Pedido Minorista</button>
+  <button class="nav-tab" onclick="switchView('mayorista',this)">🧀 Pedido Mayorista</button>
   <button class="nav-tab" id="tab-elab" onclick="switchView('elaboracion',this)">🔪 Elaboración<span id="badge-pend" style="display:none;position:absolute;top:5px;right:4px;background:#C0392B;color:white;border-radius:50%;width:17px;height:17px;font-size:0.58rem;font-weight:800;align-items:center;justify-content:center;line-height:1">0</span></button>
-  <button class="nav-tab" onclick="switchView('minorista',this)">🏪 Minorista</button>
+  <button class="nav-tab" onclick="switchView('retiromay',this)">🧀 Retiro Mayorista</button>
+  <button class="nav-tab" onclick="switchView('minorista',this)">🏪 Retiro Minorista</button>
   <button class="nav-tab" onclick="switchView('entregados',this)">📦 Entregados</button>
   <button class="nav-tab" onclick="switchView('pedidos',this)">📋 Todos</button>
   <button class="nav-tab" onclick="switchView('cierre',this)">📊 Cierre</button>
@@ -372,6 +376,7 @@ textarea{resize:vertical;min-height:65px;}
       <button class="cat-btn" onclick="selectCat('especiales',this)">Especiales</button>
       <button class="cat-btn" onclick="selectCat('sandwiches',this)">Sándwiches</button>
       <button class="cat-btn" onclick="selectCat('adicionales',this)">🍷 Adicionales</button>
+      <button class="cat-btn" onclick="selectCat('feteados',this)">🔪 Feteados</button>
     </div>
     <div id="cat-picadas" class="cat-panel">
       <div class="product-grid" id="grid-picadas"></div>
@@ -404,6 +409,14 @@ textarea{resize:vertical;min-height:65px;}
       <div id="adic-rows"></div>
       <button class="btn-secondary" style="margin-top:6px;font-size:0.82rem;padding:8px 14px" onclick="addAdicRow()">+ Otro producto</button>
       <div style="margin-top:12px"><button class="btn-secondary" onclick="addItemToOrder('adicionales')">+ Agregar adicionales al pedido</button></div>
+    </div>
+    <div id="cat-feteados" class="cat-panel hidden">
+      <p style="font-size:0.78rem;color:var(--grey);margin-bottom:8px">Feteados por peso o unidad. Tocá un producto y completá cantidad + unidad.</p>
+      <div class="sandwich-suggestions" id="n-feteado-chips"></div>
+      <div id="n-rows"></div>
+      <button class="btn-secondary" style="margin-top:6px;font-size:0.82rem;padding:8px 14px" onclick="ftAddRow('n')">+ Otro feteado</button>
+      <div id="n-order-list" style="margin-top:10px"></div>
+      <div style="margin-top:12px"><button class="btn-secondary" onclick="addItemToOrder('feteados')">+ Agregar feteados al pedido</button></div>
     </div>
     <div class="section-sep"></div>
     <div class="card-title" style="margin-bottom:10px">🛒 Pedido actual</div>
@@ -481,6 +494,104 @@ textarea{resize:vertical;min-height:65px;}
   <button class="btn-primary" onclick="confirmarPedido()">✅ Confirmar Pedido</button>
 </div>
 
+<!-- ══════════ MAYORISTA (carga de pedidos feteados) ══════════ -->
+<div id="view-mayorista" class="view">
+  <div id="m-panel-cargar" style="padding:18px;max-width:860px;margin:0 auto">
+  <div class="card" style="border:2px solid var(--blue);background:var(--blue-bg)">
+    <div class="card-title" style="color:var(--blue)">🧀 Pedido Mayorista — solo feteados</div>
+    <p style="font-size:0.82rem;color:var(--brown-mid);line-height:1.5">Esta sección carga pedidos <strong>mayoristas</strong>. Van al mismo sector de Elaboración, pero se muestran con <strong style="color:var(--blue)">color azul</strong> y la etiqueta MAYORISTA. Solo se cargan productos <strong>feteados</strong>.</p>
+  </div>
+  <div class="card">
+    <div class="card-title">👤 Datos del Cliente</div>
+    <div class="form-row">
+      <div><label>Nombre / Comercio</label><input type="text" id="m-nombre" placeholder="Nombre del cliente o comercio"></div>
+      <div><label>Teléfono</label><input type="tel" id="m-tel" placeholder="Ej: 3442 123456"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title" style="justify-content:space-between">
+      <span>🔪 Feteados</span>
+      <button onclick="abrirModalCatalogo()" style="padding:5px 12px;border-radius:20px;border:2px solid var(--gold);background:transparent;color:var(--gold);font-size:0.72rem;font-weight:700;cursor:pointer;white-space:nowrap">⚙️ Editar lista</button>
+    </div>
+    <p style="font-size:0.78rem;color:var(--grey);margin-bottom:8px">Tocá un producto para agregarlo, después poné la cantidad y la unidad (gr por defecto, o kg).</p>
+    <div class="sandwich-suggestions" id="m-feteado-chips"></div>
+    <div id="m-rows"></div>
+    <button class="btn-secondary" style="margin-top:6px;font-size:0.82rem;padding:8px 14px" onclick="ftAddRow('m')">+ Otro feteado</button>
+    <div class="section-sep"></div>
+    <div class="card-title" style="margin-bottom:10px">🛒 Pedido actual</div>
+    <div id="m-order-list"><div class="empty-state" style="padding:14px"><div class="emoji">📋</div><p>Sin feteados todavía</p></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">📅 Fecha de Entrega</div>
+    <div class="btn-group">
+      <button class="btn-quick" id="m-btn-fecha-hoy" onclick="mSetFecha('hoy',this)">HOY</button>
+      <button class="btn-quick" id="m-btn-fecha-manana" onclick="mSetFecha('manana',this)">MAÑANA</button>
+      <button class="btn-quick" id="m-btn-fecha-elegir" onclick="mSetFecha('elegir',this)">ELEGIR FECHA</button>
+    </div>
+    <div id="m-date-picker-wrap" class="hidden" style="margin-top:11px"><input type="date" id="m-fecha-custom"></div>
+    <div id="m-fecha-display" style="margin-top:9px;font-size:0.86rem;color:var(--blue);font-weight:700"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🕐 Horario / Turno</div>
+    <div class="btn-group" style="margin-bottom:12px" id="m-turno-btns">
+      <button class="btn-quick" onclick="mSetTurno('Mañana',this)">☀️ Mañana</button>
+      <button class="btn-quick" onclick="mSetTurno('Tarde',this)">🌆 Tarde</button>
+    </div>
+    <label>Hora exacta (opcional)</label>
+    <input type="time" id="m-horario-time" style="width:100%;padding:11px 13px;border:2px solid var(--cream-dark);border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-size:1.05rem;font-weight:700;color:var(--brown);background:var(--white);outline:none" onchange="mSetHoraExacta(this.value)">
+    <div id="m-horario-display" style="margin-top:8px;font-size:0.88rem;color:var(--blue);font-weight:700"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🚗 Tipo de Entrega</div>
+    <div class="btn-group">
+      <button class="btn-quick" id="m-btn-retira" onclick="mSetEntrega('retira',this)">🏪 Retira</button>
+      <button class="btn-quick" id="m-btn-envio" onclick="mSetEntrega('envio',this)">🚚 Envío</button>
+    </div>
+    <div id="m-envio-fields" class="hidden" style="margin-top:13px">
+      <label>Dirección</label><input type="text" id="m-direccion" placeholder="Calle y número">
+      <label>Referencia</label><input type="text" id="m-referencia" placeholder="Entre calles, etc.">
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">💳 Forma de Pago</div>
+    <div class="btn-group" id="m-pago-btns">
+      <button class="btn-quick" onclick="mSetPago('Efectivo',this)">💵 Efectivo</button>
+      <button class="btn-quick" onclick="mSetPago('Transferencia',this)">📲 Transferencia</button>
+      <button class="btn-quick" onclick="mSetPago('Cuenta corriente',this)">📒 Cuenta corriente</button>
+      <button class="btn-quick" onclick="mSetPago('Otro',this)">📝 Otro</button>
+    </div>
+    <div id="m-pago-otro-wrap" class="hidden" style="margin-top:10px">
+      <input type="text" id="m-pago-otro" placeholder="Especificar forma de pago">
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔒 Nota Interna</div>
+    <textarea id="m-nota-interna" placeholder="Solo para el equipo. No sale en la comanda." style="min-height:50px"></textarea>
+  </div>
+  <div class="card">
+    <div class="card-title">📝 Observaciones</div>
+    <textarea id="m-obs-general" placeholder="Anotaciones del pedido..."></textarea>
+  </div>
+  <button class="btn-primary" style="background:var(--blue)" onclick="confirmarPedidoMayorista()">✅ Confirmar Pedido Mayorista</button>
+  </div>
+</div>
+
+<!-- ══════════ RETIRO MAYORISTA (listos para entregar) ══════════ -->
+<div id="view-retiromay" class="view">
+  <div class="min-topbar" style="background:#1A3A5C">
+    <div>
+      <div class="min-title">🧀 Retiro Mayorista</div>
+      <div class="min-subtitle">Pedidos mayoristas retirados de elaboración · listos para entregar</div>
+    </div>
+    <div class="min-fecha-filters">
+      <button class="min-filter-btn active" onclick="setMayFilter('hoy',this)">HOY</button>
+      <button class="min-filter-btn" onclick="setMayFilter('manana',this)">MAÑANA</button>
+      <button class="min-filter-btn" onclick="setMayFilter('todos',this)">TODOS</button>
+    </div>
+  </div>
+  <div class="min-grid" id="m-board-grid"></div>
+</div>
+
 <!-- ══════════ ELABORACIÓN ══════════ -->
 <div id="view-elaboracion" class="view">
   <div class="elab-dashboard">
@@ -499,13 +610,19 @@ textarea{resize:vertical;min-height:65px;}
       <button class="fecha-filter-btn" onclick="setElabFilter('otros',this)">OTROS</button>
       <button class="fecha-filter-btn" onclick="setElabFilter('todos',this)">TODOS</button>
     </div>
+    <div class="elab-fecha-filters elab-canal-filters">
+      <button class="fecha-filter-btn active" onclick="setElabCanal('todos',this)">TODOS</button>
+      <button class="fecha-filter-btn" onclick="setElabCanal('mayorista',this)">🧀 MAYORISTA</button>
+      <button class="fecha-filter-btn" onclick="setElabCanal('minorista',this)">🏪 MINORISTA</button>
+    </div>
   </div>
   <!-- Barra de selección masiva -->
   <div id="elab-bulk-bar" style="background:#1A3A2A;padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--green);">
     <span style="font-size:0.78rem;font-weight:700;color:#7FD4A0;letter-spacing:0.06em;text-transform:uppercase;">🟢 Terminados:</span>
     <span id="elab-bulk-count" style="font-size:0.82rem;color:rgba(245,240,232,0.65);">—</span>
     <button onclick="seleccionarTodosTerminados()" style="padding:9px 18px;border-radius:50px;border:2px solid #7FD4A0;background:transparent;color:#7FD4A0;font-family:'DM Sans',sans-serif;font-weight:700;font-size:0.82rem;cursor:pointer;transition:all 0.18s;" onmouseover="this.style.background='#7FD4A0';this.style.color='#1A3A2A'" onmouseout="this.style.background='transparent';this.style.color='#7FD4A0'">☑️ Seleccionar todos</button>
-    <button id="elab-bulk-btn" onclick="retirarSeleccionados()" style="padding:9px 20px;border-radius:50px;border:none;background:var(--purple);color:white;font-family:'DM Sans',sans-serif;font-weight:800;font-size:0.82rem;cursor:pointer;transition:all 0.18s;display:none;">🚚 Retirar seleccionados a Minorista</button>
+    <button id="elab-bulk-may" onclick="retirarSeleccionados('mayorista')" style="padding:9px 18px;border-radius:50px;border:none;background:var(--blue);color:white;font-family:'DM Sans',sans-serif;font-weight:800;font-size:0.82rem;cursor:pointer;display:none;">🧀 Retirar a Mayorista (<span id="elab-may-n">0</span>)</button>
+    <button id="elab-bulk-min" onclick="retirarSeleccionados('minorista')" style="padding:9px 18px;border-radius:50px;border:none;background:var(--purple);color:white;font-family:'DM Sans',sans-serif;font-weight:800;font-size:0.82rem;cursor:pointer;display:none;">🏪 Retirar a Minorista (<span id="elab-min-n">0</span>)</button>
   </div>
   <div class="elab-grid" id="elab-grid"></div>
 </div>
@@ -534,6 +651,11 @@ textarea{resize:vertical;min-height:65px;}
       <button class="btn-quick" id="ent-hoy" onclick="setEntregadoFilter('hoy',this)">HOY</button>
       <button class="btn-quick selected" id="ent-todos" onclick="setEntregadoFilter('todos',this)">TODOS</button>
     </div>
+  </div>
+  <div class="btn-group" id="ent-canal-btns" style="padding:0 18px 4px">
+    <button class="btn-quick selected" onclick="setEntregadoCanal('todos',this)">Todos</button>
+    <button class="btn-quick" onclick="setEntregadoCanal('minorista',this)">🏪 Minorista</button>
+    <button class="btn-quick" onclick="setEntregadoCanal('mayorista',this)">🧀 Mayorista</button>
   </div>
   <div id="entregados-list"></div>
 </div>
@@ -754,9 +876,10 @@ const DEFAULT_PRODUCTOS={
 };
 const DEFAULT_SW=['Jamón y queso','Crudo y rúcula','Vegetariano','Caprese','Salame','Pollo'];
 const DEFAULT_ADIC=['Vino Malbec','Vino Torrontés','Agua sin gas','Agua con gas','Cerveza','Gaseosa','Postre','Pan extra'];
+const DEFAULT_FETEADOS=['Jamón cocido','Jamón crudo','Salame','Queso en fetas','Mortadela','Bondiola','Panceta','Lomo'];
 
 // ══════ ESTADO ══════
-let state={pedidos:[],nextId:1,log:[],usuarios:[],catalogo:{picadas:[...DEFAULT_PRODUCTOS.picadas],sintacc:[...DEFAULT_PRODUCTOS.sintacc],especiales:[...DEFAULT_PRODUCTOS.especiales],sandwiches:[...DEFAULT_SW],adicionales:[...DEFAULT_ADIC]},estandares:[],clientes:[],recetas:{}};
+let state={pedidos:[],nextId:1,log:[],usuarios:[],catalogo:{picadas:[...DEFAULT_PRODUCTOS.picadas],sintacc:[...DEFAULT_PRODUCTOS.sintacc],especiales:[...DEFAULT_PRODUCTOS.especiales],sandwiches:[...DEFAULT_SW],adicionales:[...DEFAULT_ADIC],feteados:[...DEFAULT_FETEADOS]},estandares:[],clientes:[],recetas:{}};
 // __DATA_START__
 // __DATA_END__
 
@@ -782,6 +905,7 @@ function pedidoToRow(p){
     horario:p.horario||'—', entrega:p.entrega||null, direccion:p.direccion||null,
     referencia:p.referencia||null, obs_general:p.obsGeneral||null,
     nota_interna:p.notaInterna||null, forma_pago:p.formaPago||null,
+    canal:p.canal||'minorista',
     estado:p.estado||'pendiente', creado:p.creado||new Date().toISOString()
   };
 }
@@ -791,6 +915,7 @@ function rowToPedido(r){
     horario:r.horario||'—', entrega:r.entrega, direccion:r.direccion||'',
     referencia:r.referencia||'', obsGeneral:r.obs_general||'',
     notaInterna:r.nota_interna||'', formaPago:r.forma_pago||'',
+    canal:r.canal||'minorista',
     estado:r.estado, creado:r.creado
   };
 }
@@ -838,13 +963,13 @@ async function dbInsertPedido(p){
   if(!sb) return null;
   try{
     const { data, error } = await sb.from('pedidos').insert(pedidoToRow(p)).select().single();
-    if(error){ console.error(error); return null; }
+    if(error){ console.error(error); showToast('⚠️ No se guardó en la base: '+(error.message||'error')); return null; }
     return data ? data.id : null;
-  }catch(e){ console.error('dbInsertPedido', e); return null; }
+  }catch(e){ console.error('dbInsertPedido', e); showToast('⚠️ No se pudo guardar en la base'); return null; }
 }
 async function dbUpdatePedido(id, patch){
   if(!sb) return;
-  try{ await sb.from('pedidos').update({...patch, actualizado:new Date().toISOString()}).eq('id', id); }
+  try{ await sb.from('pedidos').update(patch).eq('id', id); }
   catch(e){ console.error('dbUpdatePedido', e); }
 }
 async function dbDeletePedido(id){
@@ -895,7 +1020,7 @@ function suscribirRealtime(){
 let currentOrder=[],selectedProds={picadas:null,sintacc:null,especiales:null};
 let personas={picadas:2,sintacc:2,especiales:2};
 let selectedFecha=null,selectedEntrega=null;
-let elabFilter='hoy',minFilter='hoy',entregadoFilter='todos';
+let elabFilter='hoy',elabCanal='todos',minFilter='hoy',entregadoFilter='todos',entregadoCanal='todos';
 let swRows=[],swRowId=0;
 let lastPedidoCount=0; // para detectar pedidos nuevos y sonar alerta
 
@@ -924,12 +1049,14 @@ async function init(){
   if(SB_ACTIVO){ await cargarDesdeSupabase(); } else { loadEmbeddedData(); }
   if(!state.catalogo) state.catalogo={picadas:[...DEFAULT_PRODUCTOS.picadas],sintacc:[...DEFAULT_PRODUCTOS.sintacc],especiales:[...DEFAULT_PRODUCTOS.especiales],sandwiches:[...DEFAULT_SW],adicionales:[...DEFAULT_ADIC]};
   if(!state.catalogo.adicionales) state.catalogo.adicionales=[...DEFAULT_ADIC];
+  if(!state.catalogo.feteados) state.catalogo.feteados=[...DEFAULT_FETEADOS];
   if(!state.log) state.log=[];
   if(!state.usuarios||!state.usuarios.length) state.usuarios=USUARIOS_DEFAULT.map(u=>({...u}));
   if(!state.estandares)state.estandares=[];
   if(!state.clientes)state.clientes=[];
   if(!state.recetas)state.recetas={};
   buildProductGrids();buildSwSuggestions();buildAdicSuggestions();addSwRow();setFechaBtn('hoy');
+  ftBuildChips('m');ftBuildChips('n');ftRenderRows('m');ftRenderRows('n');
   lastPedidoCount=state.pedidos.filter(p=>p.estado==='pendiente').length;
   updateClock();setInterval(updateClock,1000);setInterval(tickTimers,30000);
   if(SB_ACTIVO) suscribirRealtime();
@@ -1329,6 +1456,13 @@ function updateSwRow(id,f,v){const r=swRows.find(x=>x.id===id);if(r)r[f]=f==='qt
 function removeSwRow(id){swRows=swRows.filter(r=>r.id!==id);renderSwRows();}
 
 function addItemToOrder(cat){
+  if(cat==='feteados'){
+    const its=ftItems('n');
+    if(!its.length){showToast('Agregá al menos un feteado');return;}
+    its.forEach(it=>currentOrder.push(it));
+    ftReset('n');showToast('Feteados agregados al pedido');
+    renderCurrentOrder();return;
+  }
   if(cat==='adicionales'){
     const v=adicRows.filter(r=>r.desc.trim());
     if(!v.length){showToast('Seleccioná o escribí al menos un adicional');return;}
@@ -1394,8 +1528,8 @@ async function confirmarPedido(){
   if(!selectedFecha){showToast('Seleccioná la fecha de entrega');return;}
   if(!selectedEntrega){showToast('Seleccioná si retira o envío');return;}
   const notaI=document.getElementById('inp-nota-interna')?.value.trim()||'';
-  const p={nombre,tel:document.getElementById('inp-tel').value.trim(),items:[...currentOrder],fecha:selectedFecha,horario:document.getElementById('inp-horario').value.trim()||'—',entrega:selectedEntrega,direccion:document.getElementById('inp-direccion').value.trim(),referencia:document.getElementById('inp-referencia').value.trim(),obsGeneral:document.getElementById('inp-obs-general').value.trim(),notaInterna:notaI,formaPago:getFormaPagoFinal(),estado:'pendiente',creado:new Date().toISOString()};
-  if(SB_ACTIVO){ const nid=await dbInsertPedido(p); p.id = nid || state.nextId++; }
+  const p={nombre,tel:document.getElementById('inp-tel').value.trim(),items:[...currentOrder],fecha:selectedFecha,horario:document.getElementById('inp-horario').value.trim()||'—',entrega:selectedEntrega,direccion:document.getElementById('inp-direccion').value.trim(),referencia:document.getElementById('inp-referencia').value.trim(),obsGeneral:document.getElementById('inp-obs-general').value.trim(),notaInterna:notaI,formaPago:getFormaPagoFinal(),canal:'minorista',estado:'pendiente',creado:new Date().toISOString()};
+  if(SB_ACTIVO){ const nid=await dbInsertPedido(p); if(!nid){return;} p.id = nid; }
   else { p.id = state.nextId++; }
   state.pedidos.push(p);
   sonarAlertaNuevoPedido();
@@ -1414,8 +1548,83 @@ async function confirmarPedido(){
   currentOrder=[];selectedEntrega=null;adicRows=[];adicRowId=0;renderAdicRows();setFechaBtn('hoy');renderCurrentOrder();showToast('✅ Pedido #'+p.id+' confirmado');renderAll();
 }
 
+// ══════ MAYORISTA (carga de pedidos feteados) ══════
+let mItems=[], mRowId=0, mFecha=null, mEntrega=null, mTurno='', mHora='', mPago=null;
+
+// Componente de feteados reutilizable (k='m' mayorista, k='n' minorista) — lista compartida
+const feteadoCtx={ m:{items:[],rowId:0,chips:'m-feteado-chips',rows:'m-rows',list:'m-order-list'}, n:{items:[],rowId:0,chips:'n-feteado-chips',rows:'n-rows',list:'n-order-list'} };
+function ftUnLabel(u){return u==='un'?'un':(u||'gr');}
+function ftUnidadOpts(u){u=u||'gr';return`<option value="gr" ${u==='gr'?'selected':''}>gr</option><option value="kg" ${u==='kg'?'selected':''}>kg</option><option value="un" ${u==='un'?'selected':''}>unidad</option>`;}
+function ftBuildChips(k){
+  const ctx=feteadoCtx[k];const el=document.getElementById(ctx.chips);if(!el)return;
+  const lista=(state.catalogo&&state.catalogo.feteados&&state.catalogo.feteados.length)?state.catalogo.feteados:DEFAULT_FETEADOS;
+  el.innerHTML=lista.map(s=>`<div class="sandwich-chip" onclick="ftAddRow('${k}','${escQ(s)}')">${s}</div>`).join('');
+}
+function ftAddRow(k,prod=''){feteadoCtx[k].items.push({id:feteadoCtx[k].rowId++,prod,cant:'',unidad:'gr'});ftRenderRows(k);}
+function ftUpdateRow(k,id,f,v){const r=feteadoCtx[k].items.find(x=>x.id===id);if(r)r[f]=v;ftRenderResumen(k);}
+function ftRemoveRow(k,id){feteadoCtx[k].items=feteadoCtx[k].items.filter(r=>r.id!==id);ftRenderRows(k);}
+function ftRenderRows(k){
+  const ctx=feteadoCtx[k];const cont=document.getElementById(ctx.rows);if(!cont)return;
+  cont.innerHTML=ctx.items.map(r=>`<div class="sandwich-row" style="grid-template-columns:1fr 66px 82px 38px">
+    <div><label style="margin-top:0">Producto</label><input type="text" value="${(r.prod||'').replace(/"/g,'&quot;')}" placeholder="Ej: Jamón crudo" oninput="ftUpdateRow('${k}',${r.id},'prod',this.value)"></div>
+    <div><label style="margin-top:0">Cant.</label><input type="text" inputmode="decimal" value="${((''+(r.cant||''))).replace(/"/g,'&quot;')}" placeholder="500" oninput="ftUpdateRow('${k}',${r.id},'cant',this.value)"></div>
+    <div><label style="margin-top:0">Unidad</label><select onchange="ftUpdateRow('${k}',${r.id},'unidad',this.value)" style="width:100%;padding:11px 4px;border:2px solid var(--cream-dark);border-radius:var(--radius-sm);font-size:0.85rem;color:var(--brown);background:var(--white)">${ftUnidadOpts(r.unidad)}</select></div>
+    <div style="padding-top:22px"><button class="btn-remove" onclick="ftRemoveRow('${k}',${r.id})">✕</button></div>
+  </div>`).join('');
+  ftRenderResumen(k);
+}
+function ftRenderResumen(k){
+  const ctx=feteadoCtx[k];const el=document.getElementById(ctx.list);if(!el)return;
+  const v=ctx.items.filter(r=>(r.prod||'').trim());
+  if(!v.length){el.innerHTML=`<div class="empty-state" style="padding:14px"><div class="emoji">📋</div><p>Sin feteados todavía</p></div>`;return;}
+  el.innerHTML=v.map(r=>{const c=(''+(r.cant||'')).trim();return`<div class="order-item"><div><strong>🔪 ${r.prod}${c?` · ${c} ${ftUnLabel(r.unidad)}`:''}</strong></div></div>`;}).join('');
+}
+function ftItems(k){return feteadoCtx[k].items.filter(r=>(r.prod||'').trim()).map(r=>{const c=(''+(r.cant||'')).trim();return{tipo:'Feteado',desc:c?`${r.prod.trim()} · ${c} ${ftUnLabel(r.unidad)}`:r.prod.trim(),obs:''};});}
+function ftReset(k){feteadoCtx[k].items=[];feteadoCtx[k].rowId=0;ftRenderRows(k);}
+function mSetFecha(t,b){
+  ['hoy','manana','elegir'].forEach(x=>document.getElementById('m-btn-fecha-'+x)?.classList.remove('selected'));b.classList.add('selected');
+  const pk=document.getElementById('m-date-picker-wrap');
+  if(t==='hoy'){pk.classList.add('hidden');mFecha=todayStr();document.getElementById('m-fecha-display').textContent='📅 HOY · '+formatDateShort(mFecha);}
+  else if(t==='manana'){pk.classList.add('hidden');mFecha=tomorrowStr();document.getElementById('m-fecha-display').textContent='📅 MAÑANA · '+formatDateShort(mFecha);}
+  else{pk.classList.remove('hidden');document.getElementById('m-fecha-custom').onchange=function(){mFecha=this.value;document.getElementById('m-fecha-display').textContent='📅 '+formatDateShort(mFecha);};}
+}
+function mSetTurno(t,btn){mTurno=t;mHora='';document.getElementById('m-horario-time').value='';document.querySelectorAll('#m-turno-btns .btn-quick').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');document.getElementById('m-horario-display').textContent='🕐 '+t;}
+function mSetHoraExacta(v){if(v){mHora=v;mTurno='';document.querySelectorAll('#m-turno-btns .btn-quick').forEach(b=>b.classList.remove('selected'));document.getElementById('m-horario-display').textContent='🕐 '+v+' hs';}}
+function mSetEntrega(t,btn){['m-btn-retira','m-btn-envio'].forEach(id=>document.getElementById(id)?.classList.remove('selected'));btn.classList.add('selected');mEntrega=t;document.getElementById('m-envio-fields').classList.toggle('hidden',t!=='envio');}
+function mSetPago(tipo,btn){document.querySelectorAll('#m-pago-btns .btn-quick').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');mPago=tipo;document.getElementById('m-pago-otro-wrap').classList.toggle('hidden',tipo!=='Otro');}
+function mGetPago(){if(!mPago)return'—';if(mPago==='Otro'){const v=document.getElementById('m-pago-otro')?.value.trim();return v||'Otro';}return mPago;}
+
+async function confirmarPedidoMayorista(){
+  const nombre=document.getElementById('m-nombre').value.trim();
+  if(!nombre){showToast('Ingresá el nombre del cliente');return;}
+  const items=ftItems('m');
+  if(!items.length){showToast('Agregá al menos un feteado');return;}
+  if(!mFecha){showToast('Seleccioná la fecha de entrega');return;}
+  if(!mEntrega){showToast('Seleccioná si retira o envío');return;}
+  const horario=mHora||mTurno||'—';
+  const p={nombre,tel:document.getElementById('m-tel').value.trim(),items,fecha:mFecha,horario,entrega:mEntrega,direccion:document.getElementById('m-direccion').value.trim(),referencia:document.getElementById('m-referencia').value.trim(),obsGeneral:document.getElementById('m-obs-general').value.trim(),notaInterna:document.getElementById('m-nota-interna').value.trim(),formaPago:mGetPago(),canal:'mayorista',estado:'pendiente',creado:new Date().toISOString()};
+  if(SB_ACTIVO){const nid=await dbInsertPedido(p);if(!nid){return;}p.id=nid;}else{p.id=state.nextId++;}
+  state.pedidos.push(p);
+  sonarAlertaNuevoPedido();
+  lastPedidoCount=state.pedidos.filter(x=>x.estado==='pendiente').length;
+  registrarLog('crear_pedido',`Mayorista #${p.id} — ${p.nombre}`,`${p.items.length} feteados, ${formatDateShort(p.fecha)}`);
+  registrarCliente(p.nombre,p.tel||'');
+  ftReset('m');mFecha=null;mEntrega=null;mTurno='';mHora='';mPago=null;
+  ['m-nombre','m-tel','m-direccion','m-referencia','m-obs-general','m-nota-interna','m-pago-otro','m-horario-time'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('m-horario-display').textContent='';
+  document.getElementById('m-fecha-display').textContent='';
+  document.getElementById('m-envio-fields').classList.add('hidden');
+  document.getElementById('m-pago-otro-wrap').classList.add('hidden');
+  ['m-btn-fecha-hoy','m-btn-fecha-manana','m-btn-fecha-elegir','m-btn-retira','m-btn-envio'].forEach(id=>document.getElementById(id)?.classList.remove('selected'));
+  document.querySelectorAll('#m-turno-btns .btn-quick, #m-pago-btns .btn-quick').forEach(b=>b.classList.remove('selected'));
+  ftRenderRows('m');
+  showToast('✅ Pedido Mayorista #'+p.id+' confirmado');
+  renderAll();
+}
+
 // ══════ ELABORACIÓN ══════
-function setElabFilter(f,btn){elabFilter=f;document.querySelectorAll('.fecha-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderElaboracion();}
+function setElabFilter(f,btn){elabFilter=f;document.querySelectorAll('.elab-fecha-filters:not(.elab-canal-filters) .fecha-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderElaboracion();}
+function setElabCanal(c,btn){elabCanal=c;document.querySelectorAll('.elab-canal-filters .fecha-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderElaboracion();}
 
 function renderDashboard(){
   const activos=state.pedidos.filter(p=>p.estado!=='entregado'&&p.estado!=='retirado');
@@ -1445,12 +1654,16 @@ function renderElaboracion(){
   if(elabFilter==='hoy')pedidos=pedidos.filter(p=>p.fecha===hoy);
   else if(elabFilter==='manana')pedidos=pedidos.filter(p=>p.fecha===manana);
   else if(elabFilter==='otros')pedidos=pedidos.filter(p=>p.fecha!==hoy&&p.fecha!==manana);
+  if(elabCanal==='mayorista')pedidos=pedidos.filter(p=>p.canal==='mayorista');
+  else if(elabCanal==='minorista')pedidos=pedidos.filter(p=>p.canal!=='mayorista');
   pedidos=pedidos.sort((a,b)=>{if(a.fecha<b.fecha)return-1;if(a.fecha>b.fecha)return 1;const ah=a.horario==='—'?'99:99':a.horario,bh=b.horario==='—'?'99:99':b.horario;return ah<bh?-1:1;});
   if(!pedidos.length){grid.innerHTML=`<div class="empty-state"><div class="emoji">🎉</div><p>No hay pedidos para elaborar</p></div>`;actualizarBulkBar();return;}
   function fbc(f){return f===hoy?'es-hoy':f===manana?'es-manana':'';}
   function fbl(f){return f===hoy?'HOY':f===manana?'MAÑANA':formatDateShort(f);}
   grid.innerHTML=pedidos.map(p=>{
-    const ec=p.estado==='preparacion'?'estado-preparacion':'estado-'+p.estado;
+    const esMayorista=p.canal==='mayorista';
+    const ec=(p.estado==='preparacion'?'estado-preparacion':'estado-'+p.estado)+(esMayorista?' canal-mayorista':'');
+    const badgeMay=esMayorista?'<span class="badge-mayorista">🧀 Mayorista</span>':'';
     const bp=p.estado==='pendiente'  ?'elab-estado-btn btn-pendiente'  :'elab-estado-btn inactivo';
     const br=p.estado==='preparacion'?'elab-estado-btn btn-preparacion':'elab-estado-btn inactivo';
     const bt=p.estado==='terminado'  ?'elab-estado-btn btn-terminado'  :'elab-estado-btn inactivo';
@@ -1464,7 +1677,7 @@ function renderElaboracion(){
     return `<div class="elab-card ${ec}" id="elab-${p.id}">
       <div class="elab-card-header"><div style="display:flex;align-items:center;gap:8px;flex:1">
         ${isTerminado?`<input type="checkbox" class="elab-check" data-id="${p.id}" onchange="actualizarBulkBar()" style="width:22px;height:22px;cursor:pointer;accent-color:var(--purple);flex-shrink:0;">`:``}
-        <span class="elab-hora-num">${p.horario!=='—'?p.horario:'—'}</span><div class="elab-hora-meta"><span class="elab-fecha-badge ${fbc(p.fecha)}">${fbl(p.fecha)}</span><span class="elab-id-tag">Pedido #${p.id}</span></div>
+        <span class="elab-hora-num">${p.horario!=='—'?p.horario:'—'}</span><div class="elab-hora-meta"><span class="elab-fecha-badge ${fbc(p.fecha)}">${fbl(p.fecha)}</span><span class="elab-id-tag">Pedido #${p.id}</span>${badgeMay}</div>
         </div>
         ${timerHtml} ${isPendiente?'<button onclick="abrirEditarPedido('+p.id+')" style="margin-left:auto;padding:7px 14px;border-radius:50px;border:2px solid var(--gold);background:transparent;color:var(--gold);font-family:DM Sans,sans-serif;font-weight:700;font-size:0.78rem;cursor:pointer;flex-shrink:0">✏️ Editar</button>':''}
       </div>
@@ -1474,7 +1687,7 @@ function renderElaboracion(){
         <button class="${br}" onclick="cambiarEstadoElab(${p.id},'preparacion')"><span class="btn-icon">🟡</span>En preparación</button>
         <button class="${bt}" onclick="cambiarEstadoElab(${p.id},'terminado')"><span class="btn-icon">🟢</span>Terminado</button>
       </div>
-      <button class="elab-retirar-btn ${mr}" onclick="retirarDelSector(${p.id})">🚚 Retirar del sector → pasa a Minorista</button>
+      <button class="elab-retirar-btn ${mr}" onclick="retirarDelSector(${p.id})">${esMayorista?'🚚 Retirar a Mayorista':'🚚 Retirar del sector → pasa a Minorista'}</button>
     </div>`;
   }).join('');
   actualizarBulkBar();
@@ -1486,23 +1699,24 @@ function retirarDelSector(id){
   const p=state.pedidos.find(x=>x.id===id);if(!p)return;
   p.estado='retirado';
   dbUpdatePedido(id,{estado:'retirado'});
-  renderElaboracion();renderMinorista();renderPedidos();updateCount();
-  showToast('🚚 Pedido #'+id+' retirado → disponible en Minorista');
+  renderElaboracion();renderMinorista();renderMayoristaBoard();renderPedidos();updateCount();
+  showToast(p.canal==='mayorista'?'🧀 Mayorista #'+id+' retirado → disponible en Mayoristas listos':'🚚 Pedido #'+id+' retirado → disponible en Minorista');
 }
 
 function actualizarBulkBar(){
   const checks=document.querySelectorAll('.elab-check');
-  const seleccionados=document.querySelectorAll('.elab-check:checked');
+  const sel=[...checks].filter(c=>c.checked);
   const total=checks.length;
-  const sel=seleccionados.length;
   const countEl=document.getElementById('elab-bulk-count');
-  const btn=document.getElementById('elab-bulk-btn');
-  if(countEl) countEl.textContent=total===0?'No hay terminados':`${sel} de ${total} seleccionados`;
-  if(btn) btn.style.display=sel>0?'block':'none';
-  // highlight selected cards
+  if(countEl) countEl.textContent=total===0?'No hay terminados':`${sel.length} de ${total} seleccionados`;
+  const esMay=c=>{const p=state.pedidos.find(x=>x.id===parseInt(c.dataset.id));return p&&p.canal==='mayorista';};
+  const nMay=sel.filter(esMay).length, nMin=sel.length-nMay;
+  const bMay=document.getElementById('elab-bulk-may'), bMin=document.getElementById('elab-bulk-min');
+  if(bMay){bMay.style.display=nMay>0?'inline-flex':'none';const n=document.getElementById('elab-may-n');if(n)n.textContent=nMay;}
+  if(bMin){bMin.style.display=nMin>0?'inline-flex':'none';const n=document.getElementById('elab-min-n');if(n)n.textContent=nMin;}
   checks.forEach(c=>{
     const card=document.getElementById('elab-'+c.dataset.id);
-    if(card) card.style.outline=c.checked?'3px solid var(--purple)':'none';
+    if(card) card.style.outline=c.checked?'3px solid '+(esMay(c)?'var(--blue)':'var(--purple)'):'none';
   });
 }
 
@@ -1513,12 +1727,15 @@ function seleccionarTodosTerminados(){
   actualizarBulkBar();
 }
 
-function retirarSeleccionados(){
-  const seleccionados=[...document.querySelectorAll('.elab-check:checked')].map(c=>parseInt(c.dataset.id));
-  if(!seleccionados.length){showToast('No hay pedidos seleccionados');return;}
-  seleccionados.forEach(id=>{const p=state.pedidos.find(x=>x.id===id);if(p){p.estado='retirado';dbUpdatePedido(id,{estado:'retirado'});}});
-  renderElaboracion();renderMinorista();renderPedidos();updateCount();
-  showToast('🚚 '+seleccionados.length+' pedido'+( seleccionados.length>1?'s':'')+' retirado'+( seleccionados.length>1?'s':'')+' a Minorista');
+function retirarSeleccionados(canal){
+  let ids=[...document.querySelectorAll('.elab-check:checked')].map(c=>parseInt(c.dataset.id));
+  if(canal==='mayorista')ids=ids.filter(id=>{const p=state.pedidos.find(x=>x.id===id);return p&&p.canal==='mayorista';});
+  else if(canal==='minorista')ids=ids.filter(id=>{const p=state.pedidos.find(x=>x.id===id);return p&&p.canal!=='mayorista';});
+  if(!ids.length){showToast('No hay pedidos de ese tipo seleccionados');return;}
+  ids.forEach(id=>{const p=state.pedidos.find(x=>x.id===id);if(p){p.estado='retirado';dbUpdatePedido(id,{estado:'retirado'});}});
+  renderElaboracion();renderMinorista();renderMayoristaBoard();renderPedidos();updateCount();
+  const dest=canal==='mayorista'?'Mayorista':'Minorista';
+  showToast('🚚 '+ids.length+' pedido'+(ids.length>1?'s':'')+' a '+dest);
 }
 
 // ══════ MINORISTA ══════
@@ -1526,7 +1743,7 @@ function setMinFilter(f,btn){minFilter=f;document.querySelectorAll('.min-filter-
 
 function renderMinorista(){
   const grid=document.getElementById('min-grid'),hoy=todayStr(),manana=tomorrowStr();
-  let pedidos=state.pedidos.filter(p=>p.estado==='retirado');
+  let pedidos=state.pedidos.filter(p=>p.estado==='retirado'&&p.canal!=='mayorista');
   if(minFilter==='hoy')pedidos=pedidos.filter(p=>p.fecha===hoy);
   else if(minFilter==='manana')pedidos=pedidos.filter(p=>p.fecha===manana);
   pedidos=pedidos.sort((a,b)=>{if(a.fecha<b.fecha)return-1;if(a.fecha>b.fecha)return 1;const ah=a.horario==='—'?'99:99':a.horario,bh=b.horario==='—'?'99:99':b.horario;return ah<bh?-1:1;});
@@ -1565,9 +1782,56 @@ function marcarEntregado(id){
   const p=state.pedidos.find(x=>x.id===id);if(!p)return;
   p.estado='entregado';
   dbUpdatePedido(id,{estado:'entregado'});
-  renderMinorista();renderEntregados();renderPedidos();renderDashboard();updateCount();
+  renderMinorista();renderMayoristaBoard();renderEntregados();renderPedidos();renderDashboard();updateCount();
   imprimirComanda(id);
   showToast('✅ Pedido #'+id+' entregado al cliente');
+}
+
+// ══════ TABLERO MAYORISTAS LISTOS ══════
+let mayFilter='hoy';
+function mTab(which){
+  const cargar=document.getElementById('m-panel-cargar'),board=document.getElementById('m-panel-board');
+  const tC=document.getElementById('m-tab-cargar'),tB=document.getElementById('m-tab-board');
+  if(which==='board'){cargar.classList.add('hidden');board.classList.remove('hidden');tB.classList.add('selected');tC.classList.remove('selected');renderMayoristaBoard();}
+  else{board.classList.add('hidden');cargar.classList.remove('hidden');tC.classList.add('selected');tB.classList.remove('selected');}
+}
+function setMayFilter(f,btn){mayFilter=f;document.querySelectorAll('#view-retiromay .min-filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderMayoristaBoard();}
+function renderMayoristaBoard(){
+  const hoy=todayStr(),manana=tomorrowStr();
+  const todos=state.pedidos.filter(p=>p.estado==='retirado'&&p.canal==='mayorista');
+  const cnt=document.getElementById('m-board-count');if(cnt)cnt.textContent=todos.length;
+  const grid=document.getElementById('m-board-grid');if(!grid)return;
+  let pedidos=todos;
+  if(mayFilter==='hoy')pedidos=pedidos.filter(p=>p.fecha===hoy);
+  else if(mayFilter==='manana')pedidos=pedidos.filter(p=>p.fecha===manana);
+  pedidos=pedidos.sort((a,b)=>{if(a.fecha<b.fecha)return-1;if(a.fecha>b.fecha)return 1;const ah=a.horario==='—'?'99:99':a.horario,bh=b.horario==='—'?'99:99':b.horario;return ah<bh?-1:1;});
+  if(!pedidos.length){grid.innerHTML=`<div class="empty-state"><div class="emoji">🧀</div><p>No hay mayoristas listos para entregar</p><p style="font-size:0.82rem;margin-top:6px;color:var(--grey)">Cuando elaboración marque "Retirar del sector", aparecerán acá</p></div>`;return;}
+  grid.innerHTML=pedidos.map(p=>{
+    const prods=p.items.map(it=>`<div class="min-prod-row"><span>🔪 ${it.desc}</span>${it.obs?`<span class="min-prod-obs">— ${it.obs}</span>`:''}</div>`).join('');
+    return `<div class="min-card" id="min-${p.id}" style="border-top:4px solid var(--blue)">
+      <div class="min-card-header">
+        <div><div class="min-pedido-id">Mayorista #${p.id}</div></div>
+        <div style="display:flex;align-items:center;gap:10px"><span class="min-hora">${p.horario!=='—'?p.horario:'—'} · ${formatDateShort(p.fecha)}</span><span class="min-badge-retirado" style="background:var(--blue)">🧀 Listo</span></div>
+      </div>
+      <div class="min-card-body">
+        <div class="min-cliente-row">
+          <div class="min-cliente-icon">👤</div>
+          <div><div class="min-cliente-nombre">${p.nombre}</div>${p.tel?`<div class="min-cliente-tel">📞 ${p.tel}</div>`:''}</div>
+        </div>
+        <div class="min-prods">${prods}</div>
+        <div class="min-entrega-box">
+          <div class="min-entrega-tipo">${p.entrega==='envio'?'🚚 Envío a domicilio':'🏪 Retira'}</div>
+          ${p.direccion?`<div class="min-entrega-dir">📍 ${p.direccion}${p.referencia?' — '+p.referencia:''}</div>`:''}
+        </div>
+        ${p.formaPago&&p.formaPago!=='—'?`<div class="min-obs-box" style="margin-top:10px">💳 ${p.formaPago}</div>`:''}
+        ${p.obsGeneral?`<div class="min-obs-box" style="margin-top:10px">📝 ${p.obsGeneral}</div>`:''}
+      </div>
+      <div style="display:flex;border-top:2px solid rgba(0,0,0,0.08)">
+        <button class="min-entregar-btn" style="border-top:none;flex:1" onclick="marcarEntregado(${p.id})">✅ Entregado — Imprimir comanda</button>
+        ${p.tel?`<button onclick="avisarWhatsApp(${p.id})" title="Avisar por WhatsApp" style="padding:18px 18px;background:#25D366;color:white;border:none;font-size:1.4rem;cursor:pointer;flex-shrink:0;border-left:2px solid rgba(0,0,0,0.1)">📲</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
 }
 
 // ══════ IMPRIMIR COMANDA ══════
@@ -1617,18 +1881,25 @@ function imprimirComanda(id){
 }
 
 // ══════ ENTREGADOS ══════
-function setEntregadoFilter(f,btn){entregadoFilter=f;document.querySelectorAll('#view-entregados .btn-quick').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');renderEntregados();}
+function setEntregadoFilter(f,btn){entregadoFilter=f;document.querySelectorAll('#view-entregados .entregados-header .btn-quick').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');renderEntregados();}
+function setEntregadoCanal(c,btn){entregadoCanal=c;document.querySelectorAll('#ent-canal-btns .btn-quick').forEach(b=>b.classList.remove('selected'));btn.classList.add('selected');renderEntregados();}
 function renderEntregados(){
   const list=document.getElementById('entregados-list'),hoy=todayStr();
   let pedidos=state.pedidos.filter(p=>p.estado==='entregado');
   if(entregadoFilter==='hoy')pedidos=pedidos.filter(p=>p.fecha===hoy);
+  if(entregadoCanal==='mayorista')pedidos=pedidos.filter(p=>p.canal==='mayorista');
+  else if(entregadoCanal==='minorista')pedidos=pedidos.filter(p=>p.canal!=='mayorista');
   pedidos=pedidos.sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.horario<b.horario?-1:1);
-  if(!pedidos.length){list.innerHTML=`<div class="empty-state"><div class="emoji">📦</div><p>No hay pedidos entregados${entregadoFilter==='hoy'?' hoy':''}</p></div>`;return;}
-  list.innerHTML=pedidos.map(p=>`
-    <div class="comanda-card">
+  if(!pedidos.length){list.innerHTML=`<div class="empty-state"><div class="emoji">📦</div><p>No hay pedidos entregados${entregadoFilter==='hoy'?' hoy':''}${entregadoCanal!=='todos'?' ('+entregadoCanal+')':''}</p></div>`;return;}
+  list.innerHTML=pedidos.map(p=>{
+    const esMay=p.canal==='mayorista';
+    const canalChip=esMay?`<span style="background:var(--blue);color:#fff;padding:4px 12px;border-radius:50px;font-size:0.72rem;font-weight:800">🧀 Mayorista</span>`:`<span style="background:var(--cream-dark);color:var(--brown-mid);padding:4px 12px;border-radius:50px;font-size:0.72rem;font-weight:700">🏪 Minorista</span>`;
+    return `
+    <div class="comanda-card"${esMay?' style="border-left:6px solid var(--blue)"':''}>
       <div class="comanda-top">
         <div><div class="comanda-id">Pedido #${p.id} — ${p.nombre}</div><div class="comanda-fecha">📅 ${formatDateFull(p.fecha)} · ${p.horario}</div></div>
-        <div style="display:flex;gap:8px;align-items:center">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          ${canalChip}
           <span style="background:var(--blue-bg);color:var(--blue);padding:4px 12px;border-radius:50px;font-size:0.72rem;font-weight:700">✅ Entregado</span>
           <button class="btn-imprimir" onclick="imprimirComanda(${p.id})">🖨️ Re-imprimir comanda</button>
         </div>
@@ -1649,7 +1920,7 @@ function renderEntregados(){
         ${p.obsGeneral?`<div class="comanda-section"><div class="comanda-section-title">📝 Observaciones</div><div class="comanda-obs-box">${p.obsGeneral}</div></div>`:''}
         <div class="comanda-section"><div class="comanda-section-title">💳 Forma de Pago</div><div class="comanda-dato" style="display:inline-block"><div class="comanda-dato-val">${p.formaPago||'—'}</div></div></div>
       </div>
-    </div>`).join('');
+    </div>`;}).join('');
 }
 
 // ══════ TODOS ══════
@@ -2008,6 +2279,7 @@ function renderModalCatalogo(){
     {key:'especiales',label:'Especiales'},
     {key:'sandwiches',label:'Sándwiches'},
     {key:'adicionales',label:'🍷 Adicionales'},
+    {key:'feteados',label:'🔪 Feteados (Mayorista)'},
   ];
   document.getElementById('modal-catalogo-body').innerHTML=cats.map(cat=>`
     <div style="margin-bottom:22px">
@@ -2040,21 +2312,22 @@ function importarCategoria(key){
 }
 
 function guardarCatalogo(){
-  const keys=['picadas','sintacc','especiales','sandwiches','adicionales'];
+  const keys=['picadas','sintacc','especiales','sandwiches','adicionales','feteados'];
   keys.forEach(key=>{
     const ta=document.getElementById('cat-edit-'+key);
     if(ta){state.catalogo[key]=ta.value.split('\n').map(l=>l.trim()).filter(Boolean);}
   });
   dbSaveConfig('catalogo', state.catalogo);
-  buildProductGrids();buildSwSuggestions();
+  buildProductGrids();buildSwSuggestions();ftBuildChips('m');ftBuildChips('n');
   cerrarModalCatalogo();
   showToast('✅ Catálogo actualizado');
 }
 
 function resetCatalogo(){
   if(!confirm('¿Restaurar el catálogo por defecto? Se perderán los cambios.'))return;
-  state.catalogo={picadas:[...DEFAULT_PRODUCTOS.picadas],sintacc:[...DEFAULT_PRODUCTOS.sintacc],especiales:[...DEFAULT_PRODUCTOS.especiales],sandwiches:[...DEFAULT_SW],adicionales:[...DEFAULT_ADIC]};
+  state.catalogo={picadas:[...DEFAULT_PRODUCTOS.picadas],sintacc:[...DEFAULT_PRODUCTOS.sintacc],especiales:[...DEFAULT_PRODUCTOS.especiales],sandwiches:[...DEFAULT_SW],adicionales:[...DEFAULT_ADIC],feteados:[...DEFAULT_FETEADOS]};
   dbSaveConfig('catalogo', state.catalogo);
+  ftBuildChips('m');ftBuildChips('n');
   renderModalCatalogo();
   buildProductGrids();buildSwSuggestions();buildAdicSuggestions();
   showToast('Catálogo restaurado');
@@ -2073,7 +2346,7 @@ function addAdicional(){
 }
 
 
-function renderAll(){renderElaboracion();renderMinorista();renderEntregados();renderPedidos();renderCierre();renderConfig();updateCount();actualizarBadge();}
+function renderAll(){renderElaboracion();renderMinorista();renderMayoristaBoard();renderEntregados();renderPedidos();renderCierre();renderConfig();updateCount();actualizarBadge();}
 function updateCount(){
   const n=state.pedidos.length,pend=state.pedidos.filter(p=>p.estado==='pendiente').length,ret=state.pedidos.filter(p=>p.estado==='retirado').length;
   document.getElementById('pedidos-count').textContent=`${n} pedidos · ${pend} pend. · ${ret} en minorista`;
@@ -2304,13 +2577,15 @@ const USUARIOS_DEFAULT=[
   {usuario:'atencion', clave:'atencion123',roles:['atencion']},
   {usuario:'cocina',   clave:'cocina123',  roles:['elaboracion']},
   {usuario:'minorista',clave:'menor123',   roles:['minorista']},
+  {usuario:'mayorista',clave:'mayor123',   roles:['mayorista']},
 ];
 
 const PERMISOS={
-  admin:      ['nuevo','elaboracion','minorista','entregados','pedidos','cierre','config'],
-  atencion:   ['nuevo','pedidos'],
+  admin:      ['nuevo','mayorista','elaboracion','retiromay','minorista','entregados','pedidos','cierre','config'],
+  atencion:   ['nuevo','mayorista','pedidos'],
   elaboracion:['elaboracion'],
-  minorista:  ['minorista','entregados'],
+  minorista:  ['minorista'],
+  mayorista:  ['mayorista','retiromay'],
 };
 
 let sesionActiva=null;
@@ -2334,8 +2609,9 @@ function intentarLogin(){
   registrarLog('login','Sistema','Ingreso al sistema');
   aplicarPermisos();
   resetTimerInactividad();
-  const vistas=PERMISOS[found.rol]||['nuevo'];
-  const primeraVista=vistas[0];
+  const rolesLogin=found.roles||[found.rol||'atencion'];
+  const permitidasLogin=[...new Set(rolesLogin.flatMap(r=>PERMISOS[r]||[]))];
+  const primeraVista=permitidasLogin[0]||'nuevo';
   const tabBtn=document.querySelector(`.nav-tab[onclick*="'${primeraVista}'"]`);
   if(tabBtn)switchView(primeraVista,tabBtn);
   const headerUs=document.getElementById('header-usuario');
