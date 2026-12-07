@@ -648,8 +648,8 @@ textarea{resize:vertical;min-height:65px;}
   <div class="entregados-header">
     <div class="entregados-title">📦 Entregados</div>
     <div class="btn-group">
-      <button class="btn-quick" id="ent-hoy" onclick="setEntregadoFilter('hoy',this)">HOY</button>
-      <button class="btn-quick selected" id="ent-todos" onclick="setEntregadoFilter('todos',this)">TODOS</button>
+      <button class="btn-quick selected" id="ent-hoy" onclick="setEntregadoFilter('hoy',this)">HOY</button>
+      <button class="btn-quick" id="ent-todos" onclick="setEntregadoFilter('todos',this)">TODOS</button>
     </div>
   </div>
   <div class="btn-group" id="ent-canal-btns" style="padding:0 18px 4px">
@@ -937,11 +937,25 @@ async function fetchTodo(tabla, orderCol){
   return todo;
 }
 
+// Solo pedidos ACTIVOS (no entregados) + entregados recientes, para que la carga sea rápida
+function pedidosCorte(dias){const d=new Date();d.setDate(d.getDate()-dias);return d.toISOString().slice(0,10);}
+async function fetchPedidos(){
+  const PAGE=1000; let desde=0, todo=[]; const corte=pedidosCorte(60);
+  while(true){
+    const { data, error } = await sb.from('pedidos').select('*').or(`estado.neq.entregado,fecha.gte.${corte}`).order('id').range(desde,desde+PAGE-1);
+    if(error){ console.error('fetchPedidos', error); break; }
+    todo=todo.concat(data||[]);
+    if(!data||data.length<PAGE) break;
+    desde+=PAGE;
+  }
+  return todo;
+}
+
 async function cargarDesdeSupabase(){
   if(!sb) return;
   try{
     const [peds, clis, usr, lg, cfg] = await Promise.all([
-      fetchTodo('pedidos','id'),
+      fetchPedidos(),
       fetchTodo('clientes'),
       sb.from('usuarios').select('*'),
       sb.from('logs').select('*').order('ts',{ascending:false}).limit(500),
@@ -1006,7 +1020,7 @@ function suscribirRealtime(){
   sb.channel('pedidos-rt')
     .on('postgres_changes', {event:'*', schema:'public', table:'pedidos'}, async () => {
       try{
-        const data = await fetchTodo('pedidos','id');
+        const data = await fetchPedidos();
         state.pedidos = data.map(rowToPedido);
         const pendAhora = state.pedidos.filter(p=>p.estado==='pendiente').length;
         if(pendAhora>lastPedidoCount && typeof sonarAlertaNuevoPedido==='function') sonarAlertaNuevoPedido();
@@ -1020,7 +1034,7 @@ function suscribirRealtime(){
 let currentOrder=[],selectedProds={picadas:null,sintacc:null,especiales:null};
 let personas={picadas:2,sintacc:2,especiales:2};
 let selectedFecha=null,selectedEntrega=null;
-let elabFilter='hoy',elabCanal='todos',minFilter='hoy',entregadoFilter='todos',entregadoCanal='todos';
+let elabFilter='hoy',elabCanal='todos',minFilter='hoy',entregadoFilter='hoy',entregadoCanal='todos';
 let swRows=[],swRowId=0;
 let lastPedidoCount=0; // para detectar pedidos nuevos y sonar alerta
 
@@ -1889,7 +1903,7 @@ function renderEntregados(){
   if(entregadoFilter==='hoy')pedidos=pedidos.filter(p=>p.fecha===hoy);
   if(entregadoCanal==='mayorista')pedidos=pedidos.filter(p=>p.canal==='mayorista');
   else if(entregadoCanal==='minorista')pedidos=pedidos.filter(p=>p.canal!=='mayorista');
-  pedidos=pedidos.sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.horario<b.horario?-1:1);
+  pedidos=pedidos.sort((a,b)=>a.fecha>b.fecha?-1:a.fecha<b.fecha?1:a.horario>b.horario?-1:1);
   if(!pedidos.length){list.innerHTML=`<div class="empty-state"><div class="emoji">📦</div><p>No hay pedidos entregados${entregadoFilter==='hoy'?' hoy':''}${entregadoCanal!=='todos'?' ('+entregadoCanal+')':''}</p></div>`;return;}
   list.innerHTML=pedidos.map(p=>{
     const esMay=p.canal==='mayorista';
@@ -2609,28 +2623,32 @@ function intentarLogin(){
   registrarLog('login','Sistema','Ingreso al sistema');
   aplicarPermisos();
   resetTimerInactividad();
-  const rolesLogin=found.roles||[found.rol||'atencion'];
-  const permitidasLogin=[...new Set(rolesLogin.flatMap(r=>PERMISOS[r]||[]))];
+  const permitidasLogin=seccionesDe(found);
   const primeraVista=permitidasLogin[0]||'nuevo';
   const tabBtn=document.querySelector(`.nav-tab[onclick*="'${primeraVista}'"]`);
   if(tabBtn)switchView(primeraVista,tabBtn);
   const headerUs=document.getElementById('header-usuario');
-  if(headerUs)headerUs.textContent=found.usuario+' ('+( found.roles||[found.rol]).join('+')+')'; 
+  if(headerUs)headerUs.textContent=found.usuario;
   showToast(`👋 Bienvenido, ${found.usuario}!`);
   renderAll();
 }
 
+// Secciones disponibles (para la checklist de permisos por usuario)
+const SECCIONES=[{id:'nuevo',label:'Pedido Minorista'},{id:'mayorista',label:'Pedido Mayorista'},{id:'elaboracion',label:'Elaboración'},{id:'retiromay',label:'Retiro Mayorista'},{id:'minorista',label:'Retiro Minorista'},{id:'entregados',label:'Entregados'},{id:'pedidos',label:'Todos'},{id:'cierre',label:'Cierre'},{id:'config',label:'Config'}];
+function seccionesDe(u){
+  const ids=SECCIONES.map(s=>s.id);
+  const r=(u&&u.roles)||(u&&u.rol?[u.rol]:[]);
+  let out=[];
+  r.forEach(x=>{ if(ids.includes(x))out.push(x); else if(PERMISOS[x])out=out.concat(PERMISOS[x]); });
+  return [...new Set(out.filter(x=>ids.includes(x)))];
+}
 function aplicarPermisos(){
   if(!sesionActiva)return;
-  const roles=sesionActiva.roles||[sesionActiva.rol||'atencion'];
-  const esAdmin=roles.includes('admin');
-  // Unir todas las vistas permitidas de todos los roles
-  const permitidas=[...new Set(roles.flatMap(r=>PERMISOS[r]||[]))];
+  const permitidas=seccionesDe(sesionActiva);
   document.querySelectorAll('.nav-tab').forEach(tab=>{
     const m=(tab.getAttribute('onclick')||'').match(/'(\w+)'/);
     if(!m)return;
     const vista=m[1];
-    if(vista==='config'){tab.style.display=esAdmin?'':'none';return;}
     tab.style.display=permitidas.includes(vista)?'':'none';
   });
 }
@@ -2673,7 +2691,7 @@ function renderLog(){
   const fT=document.getElementById('log-filtro-tipo')?.value||'';
   const selU=document.getElementById('log-filtro-usuario');
   if(selU){const us=[...new Set((state.log||[]).map(l=>l.usuario))];const cv=selU.value;selU.innerHTML='<option value="">Todos</option>'+us.map(u=>`<option value="${u}" ${u===cv?'selected':''}>${u}</option>`).join('');}
-  let logs=(state.log||[]);
+  let logs=[...(state.log||[])].sort((a,b)=>(''+(b.ts||'')).localeCompare(''+(a.ts||'')));
   if(fU)logs=logs.filter(l=>l.usuario===fU);
   if(fT)logs=logs.filter(l=>l.tipo===fT);
   if(!logs.length){cont.innerHTML='<div class="empty-state" style="padding:30px"><div class="emoji">📋</div><p>Sin registros todavía</p></div>';return;}
@@ -2701,32 +2719,38 @@ function exportarLog(){
 function renderUsuariosLista(){
   const cont=document.getElementById('usuarios-lista');if(!cont)return;
   const usuarios=state.usuarios&&state.usuarios.length?state.usuarios:USUARIOS_DEFAULT;
+  usuarios.forEach(u=>{u.roles=seccionesDe(u);});
   cont.innerHTML=usuarios.map((u,i)=>`
-    <div style="display:grid;grid-template-columns:1fr 1fr 130px auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--cream-dark)">
-      <div><label style="margin-top:0;font-size:0.65rem">Usuario</label>
-        <input type="text" value="${u.usuario}" style="width:100%;padding:9px 10px;border:2px solid var(--cream-dark);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:0.88rem;color:var(--brown);background:var(--white)"
-          onchange="state.usuarios[${i}].usuario=this.value"></div>
-      <div><label style="margin-top:0;font-size:0.65rem">Contraseña</label>
-        <input type="text" value="${u.clave}" style="width:100%;padding:9px 10px;border:2px solid var(--cream-dark);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:0.88rem;color:var(--brown);background:var(--white)"
-          onchange="state.usuarios[${i}].clave=this.value"></div>
-      <div><label style="margin-top:0;font-size:0.65rem">Roles (puede tener varios)</label>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
-          ${Object.keys(PERMISOS).filter(r=>r!=='config').map(r=>{
-            const roles=u.roles||(u.rol?[u.rol]:[]);
-            const checked=roles.includes(r);
-            return `<label style="display:flex;align-items:center;gap:4px;font-size:0.8rem;font-weight:600;color:var(--brown);cursor:pointer;background:${checked?'var(--gold)':'var(--cream-dark)'};color:${checked?'white':'var(--brown)'};padding:4px 10px;border-radius:50px;transition:all 0.15s">
-              <input type="checkbox" ${checked?'checked':''} style="display:none" onchange="toggleRolUsuario(${i},'${r}',this.checked)">${r}</label>`;
-          }).join('')}
-        </div></div>
-      ${u.usuario==='admin'?'<div></div>':`<button onclick="eliminarUsuario(${i})" style="padding:9px 12px;border:none;background:var(--red-bg);color:var(--red);border-radius:8px;cursor:pointer;font-size:0.82rem;align-self:end">🗑️</button>`}
+    <div style="padding:12px 0;border-bottom:1px solid var(--cream-dark)">
+      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end">
+        <div><label style="margin-top:0;font-size:0.65rem">Usuario</label>
+          <input type="text" value="${u.usuario}" style="width:100%;padding:9px 10px;border:2px solid var(--cream-dark);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:0.88rem;color:var(--brown);background:var(--white)" onchange="state.usuarios[${i}].usuario=this.value"></div>
+        <div><label style="margin-top:0;font-size:0.65rem">Contraseña</label>
+          <input type="text" value="${u.clave}" style="width:100%;padding:9px 10px;border:2px solid var(--cream-dark);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:0.88rem;color:var(--brown);background:var(--white)" onchange="state.usuarios[${i}].clave=this.value"></div>
+        ${u.usuario==='admin'?'<div></div>':`<button onclick="eliminarUsuario(${i})" style="padding:9px 12px;border:none;background:var(--red-bg);color:var(--red);border-radius:8px;cursor:pointer;font-size:0.82rem;align-self:end">🗑️</button>`}
+      </div>
+      <div style="margin-top:8px">
+        <label style="margin-top:0;font-size:0.65rem;color:var(--grey)">Permisos — tocá para dar o quitar acceso a cada sección</label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:5px;margin-top:5px">
+          ${SECCIONES.map(s=>{const checked=(u.roles||[]).includes(s.id);return `<label style="display:flex;align-items:center;gap:6px;font-size:0.72rem;font-weight:600;cursor:pointer;background:${checked?'var(--green)':'var(--cream-dark)'};color:${checked?'white':'var(--brown)'};padding:6px 10px;border-radius:7px;transition:all 0.15s;white-space:nowrap;width:100%;box-sizing:border-box;justify-content:flex-start">
+            <input type="checkbox" ${checked?'checked':''} style="display:none" onchange="toggleSeccionUsuario(${i},'${s.id}',this.checked)"><span style="width:12px;flex:none;text-align:center;opacity:${checked?'1':'0.4'}">${checked?'✓':'·'}</span>${s.label}</label>`;}).join('')}
+        </div>
+      </div>
     </div>`).join('')+`
-  <div style="margin-top:8px;padding:10px 12px;background:var(--cream);border-radius:8px;font-size:0.78rem;color:var(--brown-mid);line-height:1.7">
-    <strong>Permisos:</strong><br>${Object.entries(PERMISOS).map(([r,v])=>`<strong>${r}</strong>: ${v.join(', ')}`).join(' · ')}
+  <div style="margin-top:10px;padding:10px 12px;background:var(--cream);border-radius:8px;font-size:0.78rem;color:var(--brown-mid);line-height:1.6">
+    Cada usuario ve solo las secciones que tenga tildadas. Acordate de <strong>Guardar</strong> después de cambiar permisos.
   </div>
   <div style="display:flex;gap:10px;margin-top:12px">
     <button onclick="guardarUsuarios()" style="padding:11px 22px;background:var(--brown);color:var(--cream);border:none;border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-weight:700;font-size:0.88rem;cursor:pointer">✅ Guardar</button>
     <button onclick="agregarUsuario()" style="padding:11px 18px;border-radius:var(--radius-sm);border:2px solid var(--green);background:transparent;color:var(--green);font-family:'DM Sans',sans-serif;font-weight:700;font-size:0.85rem;cursor:pointer">+ Nuevo</button>
   </div>`;
+}
+function toggleSeccionUsuario(i,id,checked){
+  const u=state.usuarios[i];if(!u)return;
+  u.roles=seccionesDe(u);
+  if(checked){if(!u.roles.includes(id))u.roles.push(id);}
+  else{ if(u.usuario==='admin'&&id==='config'){showToast('El admin mantiene acceso a Config');} else u.roles=u.roles.filter(x=>x!==id); }
+  renderUsuariosLista();
 }
 
 function agregarUsuario(){
